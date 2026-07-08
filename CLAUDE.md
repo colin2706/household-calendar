@@ -23,4 +23,16 @@ Everything lives inside a single IIFE in the `<script>` tag at the bottom of `ta
 ## Working in this repo
 
 - Keep everything in the one file unless the user explicitly asks to split it up — there's no build process to wire up multiple files.
-- This directory is not a git repository. If asked to commit or version this work, first check whether the user actually wants `git init` here.
+- This is a git repository, pushed to GitHub as `colin2706/household-calendar` and served live via GitHub Pages at `https://colin2706.github.io/household-calendar/task-manager.html` (installable to a phone home screen as a PWA from that URL).
+
+## PWA support
+
+Four files besides `task-manager.html` make the app installable on a phone home screen — this is the one deliberate exception to the "single file" rule, since a manifest and service worker must be separate, independently-fetchable URLs:
+
+- `manifest.json` — app name/icons/`display: standalone` metadata, linked from `<head>`.
+- `service-worker.js` — hand-written cache-first strategy caching the HTML/manifest/icons under `CACHE_NAME`. **Bump `CACHE_NAME` on every deploy** (e.g. `household-calendar-v2`) — otherwise installed phones keep serving the old cached shell instead of picking up new changes.
+- `icon-192.png` / `icon-512.png` — placeholder app icons (purple square, "HC" monogram), referenced by both the manifest and the `apple-touch-icon` link tag.
+
+Service worker registration and the manifest/theme-color `<link>`/`<meta>` tags live in `task-manager.html`'s `<head>` and its bottom `<script>` IIFE — they no-op harmlessly when the file is opened directly via `file://` (no server), so local double-click testing still works unchanged.
+
+To deploy an update: bump `CACHE_NAME` in `service-worker.js`, then `git add -A && git commit -m "..." && git push` — GitHub Pages redeploys automatically from `main`.
