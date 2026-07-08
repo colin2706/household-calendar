@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Household Calendar</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+  (function () {
+    try {
+      var stored = localStorage.getItem("household-calendar-theme");
+      if (stored) document.documentElement.setAttribute("data-theme", stored);
+    } catch (e) {}
+  })();
+</script>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #1f2430;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --accent: #4f46e5;
+    --accent-light: #eef2ff;
+    --danger: #dc2626;
+    --warn: #d97706;
+    --ok: #16a34a;
+    --soft-bg: #f3f4f6;
+    --danger-bg: #fee2e2;
+    --warn-bg: #fef3c7;
+    --ok-bg: #ecfdf5;
+    --field-bg: #ffffff;
+    --accent-hover: #4338ca;
+  }
+  :root[data-theme="dark"] {
+    --bg: #14151a;
+    --card: #1c1e26;
+    --text: #e5e7eb;
+    --muted: #9199a8;
+    --border: #2e313d;
+    --accent: #818cf8;
+    --accent-light: #2a2a45;
+    --danger: #f87171;
+    --warn: #fbbf24;
+    --ok: #34d399;
+    --soft-bg: #262933;
+    --danger-bg: #3a1f24;
+    --warn-bg: #3a2f18;
+    --ok-bg: #16302a;
+    --field-bg: #20232c;
+    --accent-hover: #6366f1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14151a;
+      --card: #1c1e26;
+      --text: #e5e7eb;
+      --muted: #9199a8;
+      --border: #2e313d;
+      --accent: #818cf8;
+      --accent-light: #2a2a45;
+      --danger: #f87171;
+      --warn: #fbbf24;
+      --ok: #34d399;
+      --soft-bg: #262933;
+      --danger-bg: #3a1f24;
+      --warn-bg: #3a2f18;
+      --ok-bg: #16302a;
+      --field-bg: #20232c;
+      --accent-hover: #6366f1;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 16px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .subtitle { color: var(--muted); margin: 0 0 24px; font-size: 0.95rem; }
+
+  .header-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .theme-toggle {
+    background: var(--soft-bg);
+    color: var(--text);
+    font-size: 1.1rem;
+    padding: 8px 12px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .add-form {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .add-form-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  input[type="text"], input[type="date"], select {
+    font-size: 0.95rem;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--field-bg);
+    color: var(--text);
+    flex: 1;
+    min-width: 120px;
+  }
+  input[type="text"]:focus, input[type="date"]:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  button {
+    cursor: pointer;
+    font-size: 0.95rem;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-weight: 600;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  .filters {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .filters select { flex: none; width: auto; }
+  .stats { color: var(--muted); font-size: 0.9rem; margin-left: auto; }
+
+  .task-list { list-style: none; margin: 0; padding: 0; }
+  .task {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .task:last-child { border-bottom: none; }
+  .task input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .task-body { flex: 1; min-width: 0; }
+  .task-text {
+    font-size: 0.98rem;
+    word-break: break-word;
+  }
+  .task.completed .task-text {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .task-meta {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .tag {
+    font-size: 0.75rem;
+    background: var(--accent-light);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .due {
+    font-size: 0.78rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    background: var(--soft-bg);
+    color: var(--muted);
+  }
+  .due.overdue { background: var(--danger-bg); color: var(--danger); }
+  .due.today { background: var(--warn-bg); color: var(--warn); }
+  .due.soon { background: var(--ok-bg); color: var(--ok); }
+
+  .delete-btn {
+    background: none;
+    color: var(--muted);
+    font-size: 1.1rem;
+    padding: 2px 8px;
+    line-height: 1;
+    border-radius: 6px;
+  }
+  .delete-btn:hover { background: var(--danger-bg); color: var(--danger); }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 30px 0;
+    font-size: 0.95rem;
+  }
+
+  .tag.freq { background: var(--ok-bg); color: var(--ok); }
+
+  .main-layout { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .main-card { flex: 2 1 480px; min-width: 0; }
+  .day-panel { flex: 1 1 260px; min-width: 0; }
+  .day-panel-title { font-size: 1rem; margin: 0 0 12px; }
+
+  .day-task-list { list-style: none; margin: 0; padding: 0; }
+  .day-task {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .day-task:last-child { border-bottom: none; }
+  .day-task input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .day-task-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .day-task.completed .task-text { text-decoration: line-through; color: var(--muted); }
+
+  .view-toggle { display: flex; gap: 8px; margin-bottom: 14px; }
+  .view-btn { background: var(--soft-bg); color: var(--muted); }
+  .view-btn.active { background: var(--accent); color: #fff; }
+
+  .manage-btn { background: var(--soft-bg); color: var(--text); font-size: 0.85rem; padding: 8px 12px; }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 50;
+  }
+  .modal { max-width: 420px; width: 100%; max-height: 80vh; overflow-y: auto; margin-bottom: 0; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .modal-header h2 { font-size: 1.1rem; margin: 0; }
+  .modal-close { background: none; color: var(--muted); font-size: 1.1rem; padding: 2px 8px; line-height: 1; border-radius: 6px; }
+  .modal-close:hover { background: var(--soft-bg); }
+
+  .room-manage-list { list-style: none; margin: 0 0 14px; padding: 0; }
+  .room-manage-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .room-manage-item:last-child { border-bottom: none; }
+  .room-manage-item input[type="color"] {
+    width: 32px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; flex-shrink: 0;
+  }
+  .room-name { flex: 1; font-size: 0.95rem; }
+
+  .room-add-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .room-add-row input[type="text"] { flex: 1; min-width: 120px; }
+  .room-add-row input[type="color"] {
+    width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; flex-shrink: 0;
+  }
+
+  .user-manage-list { list-style: none; margin: 0 0 14px; padding: 0; }
+  .user-manage-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .user-manage-item:last-child { border-bottom: none; }
+  .user-name { flex: 1; font-size: 0.95rem; }
+  .user-add-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .user-add-row input[type="text"] { flex: 1; min-width: 120px; }
+
+  .header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .acting-as-select { flex: none; width: auto; font-size: 0.85rem; }
+
+  .done-by { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+
+  .calendar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .calendar-header button { background: var(--soft-bg); color: var(--text); padding: 6px 12px; }
+  .calendar-label { font-weight: 600; }
+
+  .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .calendar-dow { text-align: center; font-size: 0.75rem; color: var(--muted); font-weight: 600; padding-bottom: 4px; }
+  .calendar-day {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    min-height: 80px;
+    min-width: 0;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .calendar-day.other-month { background: var(--bg); color: var(--muted); opacity: 0.6; }
+  .calendar-day.today { border-color: var(--accent); }
+  .calendar-day.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  .calendar-day-num { font-size: 0.8rem; font-weight: 600; }
+
+  .cal-chip {
+    font-size: 0.7rem;
+    background: var(--accent-light);
+    color: var(--accent);
+    border-radius: 6px;
+    padding: 2px 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .cal-chip.completed { background: var(--soft-bg); color: var(--muted); text-decoration: line-through; }
+
+  @media (max-width: 600px) {
+    body { padding: 16px 8px; }
+    .header-row { flex-direction: column; }
+    .header-actions { width: 100%; justify-content: space-between; }
+    .main-layout { gap: 12px; }
+    .modal { max-width: 100%; }
+    .calendar-day { min-height: 56px; padding: 4px; gap: 2px; }
+    .calendar-day-num { font-size: 0.7rem; }
+    .cal-chip { font-size: 0.6rem; padding: 1px 4px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header-row">
+    <div>
+      <h1>Household Calendar</h1>
+      <p class="subtitle">Everything is saved automatically in this browser.</p>
+    </div>
+    <div class="header-actions">
+      <select class="acting-as-select" id="activeUserSelect"></select>
+      <button class="theme-toggle" id="themeToggleBtn" type="button"></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="add-form">
+      <input type="text" id="taskInput" placeholder="What do you need to do?" maxlength="200">
+      <div class="add-form-row">
+        <select id="roomInput"></select>
+        <select id="assigneeInput"></select>
+        <select id="frequencyInput"></select>
+        <input type="date" id="dueInput">
+        <button class="btn-primary" id="addBtn">Add Task</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-layout">
+    <div class="card main-card">
+      <div class="view-toggle">
+        <button class="view-btn active" id="listViewBtn" type="button">List</button>
+        <button class="view-btn" id="calendarViewBtn" type="button">Calendar</button>
+      </div>
+
+      <div class="filters">
+        <select id="statusFilter">
+          <option value="all">All tasks</option>
+          <option value="active">Active</option>
+          <option value="completed">Completed</option>
+        </select>
+        <select id="roomFilter"></select>
+        <select id="frequencyFilter"></select>
+        <select id="assigneeFilter"></select>
+        <button class="manage-btn" id="manageRoomsBtn" type="button">🎨 Rooms</button>
+        <button class="manage-btn" id="manageUsersBtn" type="button">👤 Users</button>
+        <span class="stats" id="stats"></span>
+      </div>
+
+      <div id="listView">
+        <ul class="task-list" id="taskList"></ul>
+        <div class="empty" id="emptyState" style="display:none;">No tasks here. Add one above to get started.</div>
+      </div>
+
+      <div id="calendarView" style="display:none;">
+        <div class="calendar-header">
+          <button id="calPrevBtn" type="button">‹</button>
+          <span class="calendar-label" id="calLabel"></span>
+          <button id="calNextBtn" type="button">›</button>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+      </div>
+    </div>
+
+    <div class="card day-panel" id="dayPanel" style="display:none;">
+      <h2 class="day-panel-title" id="dayPanelTitle"></h2>
+      <ul class="day-task-list" id="dayPanelList"></ul>
+      <div class="empty" id="dayPanelEmpty" style="display:none;">Nothing scheduled.</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="roomModalOverlay" style="display:none;">
+  <div class="card modal" id="roomModal">
+    <div class="modal-header">
+      <h2>Manage Rooms</h2>
+      <button class="modal-close" id="roomModalCloseBtn" type="button">✕</button>
+    </div>
+    <ul class="room-manage-list" id="roomManageList"></ul>
+    <div class="room-add-row">
+      <input type="color" id="newRoomColor" value="#4f46e5">
+      <input type="text" id="newRoomName" placeholder="New room name" maxlength="40">
+      <button class="btn-primary" id="addRoomBtn" type="button">Add Room</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="userModalOverlay" style="display:none;">
+  <div class="card modal" id="userModal">
+    <div class="modal-header">
+      <h2>Manage Users</h2>
+      <button class="modal-close" id="userModalCloseBtn" type="button">✕</button>
+    </div>
+    <ul class="user-manage-list" id="userManageList"></ul>
+    <div class="user-add-row">
+      <input type="text" id="newUserName" placeholder="New person's name" maxlength="40">
+      <button class="btn-primary" id="addUserBtn" type="button">Add Person</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = "personal-task-manager-tasks";
+  const ROOMS_KEY = "household-calendar-rooms";
+  const USERS_KEY = "household-calendar-users";
+  const ACTIVE_USER_KEY = "household-calendar-active-user";
+  const THEME_KEY = "household-calendar-theme";
+
+  const DEFAULT_ROOMS = [
+    { name: "Kitchen", color: "#f97316" },
+    { name: "Living Room", color: "#3b82f6" },
+    { name: "Master Bedroom", color: "#8b5cf6" },
+    { name: "Baby Room", color: "#ec4899" },
+    { name: "Toilet", color: "#14b8a6" },
+    { name: "Corridor", color: "#6b7280" },
+    { name: "Garden", color: "#22c55e" }
+  ];
+  const FREQUENCIES = [
+    { value: "none", label: "One-time" },
+    { value: "daily", label: "Daily" },
+    { value: "weekly", label: "Weekly" },
+    { value: "biweekly", label: "Bi-monthly" },
+    { value: "monthly", label: "Monthly" }
+  ];
+
+  let rooms = loadRooms();
+  let users = loadUsers();
+  let activeUser = loadActiveUser();
+  if (activeUser && !users.includes(activeUser)) activeUser = null;
+  let tasks = loadTasks();
+  let currentView = "list";
+  const todayInit = new Date();
+  let calYear = todayInit.getFullYear();
+  let calMonth = todayInit.getMonth();
+  let selectedDate = todayStr();
+
+  const taskInput = document.getElementById("taskInput");
+  const roomInput = document.getElementById("roomInput");
+  const assigneeInput = document.getElementById("assigneeInput");
+  const frequencyInput = document.getElementById("frequencyInput");
+  const dueInput = document.getElementById("dueInput");
+  const addBtn = document.getElementById("addBtn");
+  const taskList = document.getElementById("taskList");
+  const emptyState = document.getElementById("emptyState");
+  const statusFilter = document.getElementById("statusFilter");
+  const roomFilter = document.getElementById("roomFilter");
+  const frequencyFilter = document.getElementById("frequencyFilter");
+  const stats = document.getElementById("stats");
+  const listView = document.getElementById("listView");
+  const calendarView = document.getElementById("calendarView");
+  const listViewBtn = document.getElementById("listViewBtn");
+  const calendarViewBtn = document.getElementById("calendarViewBtn");
+  const calPrevBtn = document.getElementById("calPrevBtn");
+  const calNextBtn = document.getElementById("calNextBtn");
+  const calLabel = document.getElementById("calLabel");
+  const calendarGrid = document.getElementById("calendarGrid");
+  const dayPanel = document.getElementById("dayPanel");
+  const dayPanelTitle = document.getElementById("dayPanelTitle");
+  const dayPanelList = document.getElementById("dayPanelList");
+  const dayPanelEmpty = document.getElementById("dayPanelEmpty");
+  const themeToggleBtn = document.getElementById("themeToggleBtn");
+  const manageRoomsBtn = document.getElementById("manageRoomsBtn");
+  const roomModalOverlay = document.getElementById("roomModalOverlay");
+  const roomModalCloseBtn = document.getElementById("roomModalCloseBtn");
+  const roomManageList = document.getElementById("roomManageList");
+  const newRoomName = document.getElementById("newRoomName");
+  const newRoomColor = document.getElementById("newRoomColor");
+  const addRoomBtn = document.getElementById("addRoomBtn");
+  const assigneeFilter = document.getElementById("assigneeFilter");
+  const activeUserSelect = document.getElementById("activeUserSelect");
+  const manageUsersBtn = document.getElementById("manageUsersBtn");
+  const userModalOverlay = document.getElementById("userModalOverlay");
+  const userModalCloseBtn = document.getElementById("userModalCloseBtn");
+  const userManageList = document.getElementById("userManageList");
+  const newUserName = document.getElementById("newUserName");
+  const addUserBtn = document.getElementById("addUserBtn");
+
+  // leadingOptions is an array of {value, label} placed before the item options (e.g. "All rooms", "Unassigned").
+  function populateSelect(el, items, leadingOptions) {
+    el.innerHTML = "";
+    (leadingOptions || []).forEach(lead => {
+      const opt = document.createElement("option");
+      opt.value = lead.value;
+      opt.textContent = lead.label;
+      el.appendChild(opt);
+    });
+    items.forEach(item => {
+      const opt = document.createElement("option");
+      opt.value = item.value !== undefined ? item.value : item;
+      opt.textContent = item.label !== undefined ? item.label : item;
+      el.appendChild(opt);
+    });
+  }
+
+  // completedDates used to be an array of plain "YYYY-MM-DD" strings (pre-dating per-occurrence attribution);
+  // normalize both that legacy shape and the current { date, by } shape here so loadTasks() always returns the latter.
+  function normalizeCompletedDates(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map(cd => typeof cd === "string" ? { date: cd, by: null } : { date: cd.date, by: cd.by || null });
+  }
+
+  function loadTasks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return parsed.map(t => ({
+        id: t.id,
+        text: t.text,
+        room: t.room !== undefined ? t.room : (t.category !== undefined ? t.category : rooms[0].name),
+        dueDate: t.dueDate || null,
+        frequency: t.frequency || "none",
+        assignedTo: t.assignedTo || null,
+        completed: !!t.completed,
+        completedBy: t.completedBy || null,
+        completedDates: normalizeCompletedDates(t.completedDates),
+        createdAt: t.createdAt
+      }));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveTasks() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  }
+
+  function loadRooms() {
+    try {
+      const raw = localStorage.getItem(ROOMS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_ROOMS.map(r => ({ ...r }));
+      return parsed.map(r => ({ name: r.name, color: r.color || "#6b7280" }));
+    } catch (e) {
+      return DEFAULT_ROOMS.map(r => ({ ...r }));
+    }
+  }
+
+  function saveRooms() {
+    localStorage.setItem(ROOMS_KEY, JSON.stringify(rooms));
+  }
+
+  function loadUsers() {
+    try {
+      const raw = localStorage.getItem(USERS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveUsers() {
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  }
+
+  function loadActiveUser() {
+    try {
+      return localStorage.getItem(ACTIVE_USER_KEY) || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getCompletedBy(task, dateStr) {
+    if (!isRecurring(task)) return task.completed ? task.completedBy : null;
+    const cd = task.completedDates.find(cd => cd.date === dateStr);
+    return cd ? cd.by : null;
+  }
+
+  function getRoomColor(name) {
+    const r = rooms.find(r => r.name === name);
+    return r ? r.color : "#6b7280";
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = hex.replace("#", "");
+    const full = clean.length === 3 ? clean.split("").map(c => c + c).join("") : clean;
+    const num = parseInt(full, 16);
+    const r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
+    return "rgba(" + r + ", " + g + ", " + b + ", " + alpha + ")";
+  }
+
+  function applyRoomColor(el, roomName) {
+    const color = getRoomColor(roomName);
+    el.style.background = hexToRgba(color, 0.16);
+    el.style.color = color;
+  }
+
+  // --- local-date helpers (all dates are "YYYY-MM-DD" local strings; never Date.parse/toISOString, both UTC) ---
+  function parseLocalDate(dateStr) {
+    return new Date(dateStr + "T00:00:00");
+  }
+  function ymd(y, m, d) {
+    const dt = new Date(y, m, d);
+    return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+  }
+  function todayStr() {
+    const d = new Date();
+    return ymd(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  function diffDays(aStr, bStr) {
+    return Math.round((parseLocalDate(bStr) - parseLocalDate(aStr)) / 86400000);
+  }
+  function addDaysStr(dateStr, n) {
+    const dt = parseLocalDate(dateStr);
+    dt.setDate(dt.getDate() + n);
+    return ymd(dt.getFullYear(), dt.getMonth(), dt.getDate());
+  }
+
+  function isRecurring(task) {
+    return !!task.frequency && task.frequency !== "none";
+  }
+
+  function taskOccursOn(task, dateStr) {
+    if (!task.dueDate) return false;
+    if (!isRecurring(task)) return task.dueDate === dateStr;
+    const d = diffDays(task.dueDate, dateStr);
+    if (d < 0) return false;
+    switch (task.frequency) {
+      case "daily": return true;
+      case "weekly": return d % 7 === 0;
+      case "biweekly": return d % 14 === 0;
+      case "monthly": {
+        const anchor = parseLocalDate(task.dueDate);
+        const cell = parseLocalDate(dateStr);
+        const daysInCellMonth = new Date(cell.getFullYear(), cell.getMonth() + 1, 0).getDate();
+        return cell.getDate() === Math.min(anchor.getDate(), daysInCellMonth);
+      }
+      default: return false;
+    }
+  }
+
+  function isOccurrenceDone(task, dateStr) {
+    if (!isRecurring(task)) return task.completed;
+    return dateStr !== null && task.completedDates.some(cd => cd.date === dateStr);
+  }
+
+  function nextOccurrenceOnOrAfter(task, fromDateStr) {
+    if (!task.dueDate) return null;
+    if (!isRecurring(task)) return task.dueDate;
+    let candidate = task.dueDate > fromDateStr ? task.dueDate : fromDateStr;
+    for (let i = 0; i <= 31; i++) {
+      if (taskOccursOn(task, candidate)) return candidate;
+      candidate = addDaysStr(candidate, 1);
+    }
+    return task.dueDate;
+  }
+
+  function addTask() {
+    const text = taskInput.value.trim();
+    if (!text) return;
+    const frequency = frequencyInput.value;
+    let dueDate = dueInput.value || null;
+    if (frequency !== "none" && !dueDate) dueDate = todayStr();
+    tasks.unshift({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+      text: text,
+      room: roomInput.value,
+      dueDate: dueDate,
+      frequency: frequency,
+      assignedTo: assigneeInput.value || null,
+      completed: false,
+      completedBy: null,
+      completedDates: [],
+      createdAt: Date.now()
+    });
+    taskInput.value = "";
+    dueInput.value = "";
+    frequencyInput.value = "none";
+    assigneeInput.value = "";
+    saveTasks();
+    render();
+  }
+
+  function toggleTask(id) {
+    const t = tasks.find(t => t.id === id);
+    if (t) {
+      t.completed = !t.completed;
+      t.completedBy = t.completed ? activeUser : null;
+    }
+    saveTasks();
+    render();
+  }
+
+  function toggleOccurrence(id, dateStr) {
+    const t = tasks.find(t => t.id === id);
+    if (!t) return;
+    const idx = t.completedDates.findIndex(cd => cd.date === dateStr);
+    if (idx === -1) t.completedDates.push({ date: dateStr, by: activeUser });
+    else t.completedDates.splice(idx, 1);
+    saveTasks();
+    render();
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter(t => t.id !== id);
+    saveTasks();
+    render();
+  }
+
+  function dueInfo(dueDateStr) {
+    if (!dueDateStr) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const due = new Date(dueDateStr + "T00:00:00");
+    const diffDays = Math.round((due - today) / 86400000);
+
+    let label, cls;
+    if (diffDays < 0) {
+      label = "Overdue · " + due.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      cls = "overdue";
+    } else if (diffDays === 0) {
+      label = "Due today";
+      cls = "today";
+    } else if (diffDays <= 3) {
+      label = "Due " + due.toLocaleDateString(undefined, { weekday: "short" });
+      cls = "soon";
+    } else {
+      label = "Due " + due.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      cls = "";
+    }
+    return { label, cls };
+  }
+
+  function matchesAssigneeFilter(t, assigneeVal) {
+    if (assigneeVal === "all") return true;
+    if (assigneeVal === "") return !t.assignedTo;
+    return t.assignedTo === assigneeVal;
+  }
+
+  function getFilteredTasks() {
+    const statusVal = statusFilter.value;
+    const roomVal = roomFilter.value;
+    const freqVal = frequencyFilter.value;
+    const assigneeVal = assigneeFilter.value;
+
+    return tasks.filter(t => {
+      const done = isOccurrenceDone(t, nextOccurrenceOnOrAfter(t, todayStr()));
+      if (statusVal === "active" && done) return false;
+      if (statusVal === "completed" && !done) return false;
+      if (roomVal !== "all" && t.room !== roomVal) return false;
+      if (freqVal !== "all" && (t.frequency || "none") !== freqVal) return false;
+      if (!matchesAssigneeFilter(t, assigneeVal)) return false;
+      return true;
+    });
+  }
+
+  // Room/frequency/assignee only — the calendar applies the status filter per calendar cell (see renderCalendarView),
+  // since a recurring task's completion is per-occurrence and shouldn't hide its whole future series.
+  function getCalendarFilteredTasks() {
+    const roomVal = roomFilter.value;
+    const freqVal = frequencyFilter.value;
+    const assigneeVal = assigneeFilter.value;
+
+    return tasks.filter(t => {
+      if (roomVal !== "all" && t.room !== roomVal) return false;
+      if (freqVal !== "all" && (t.frequency || "none") !== freqVal) return false;
+      if (!matchesAssigneeFilter(t, assigneeVal)) return false;
+      return true;
+    });
+  }
+
+  // Given a room/frequency/assignee-filtered task list, returns tasks that occur on dateStr and pass the status
+  // filter for that specific occurrence. Shared by the calendar-cell chips and the day panel so they never disagree.
+  function getVisibleTasksOnDate(calendarFiltered, dateStr) {
+    const statusVal = statusFilter.value;
+    return calendarFiltered.filter(t => taskOccursOn(t, dateStr)).filter(t => {
+      const done = isOccurrenceDone(t, dateStr);
+      if (statusVal === "active" && done) return false;
+      if (statusVal === "completed" && !done) return false;
+      return true;
+    });
+  }
+
+  function render() {
+    listView.style.display = currentView === "list" ? "" : "none";
+    calendarView.style.display = currentView === "calendar" ? "" : "none";
+    dayPanel.style.display = currentView === "calendar" ? "" : "none";
+    listViewBtn.classList.toggle("active", currentView === "list");
+    calendarViewBtn.classList.toggle("active", currentView === "calendar");
+
+    if (currentView === "list") {
+      renderListView(getFilteredTasks());
+    } else {
+      const calendarFiltered = getCalendarFilteredTasks();
+      renderCalendarView(calendarFiltered);
+      renderDayPanel(calendarFiltered);
+    }
+
+    const remaining = tasks.filter(t => !isOccurrenceDone(t, nextOccurrenceOnOrAfter(t, todayStr()))).length;
+    stats.textContent = remaining + " task" + (remaining === 1 ? "" : "s") + " remaining";
+  }
+
+  function renderListView(filtered) {
+    const today = todayStr();
+    const withEffDate = filtered.map(t => ({
+      t: t,
+      effDate: isRecurring(t) ? nextOccurrenceOnOrAfter(t, today) : t.dueDate
+    }));
+
+    withEffDate.sort((a, b) => {
+      const aDone = isOccurrenceDone(a.t, a.effDate);
+      const bDone = isOccurrenceDone(b.t, b.effDate);
+      if (aDone !== bDone) return aDone ? 1 : -1;
+      if (!a.effDate && !b.effDate) return 0;
+      if (!a.effDate) return 1;
+      if (!b.effDate) return -1;
+      return a.effDate.localeCompare(b.effDate);
+    });
+
+    taskList.innerHTML = "";
+    emptyState.style.display = withEffDate.length === 0 ? "block" : "none";
+
+    withEffDate.forEach(entry => {
+      const t = entry.t;
+      const effDate = entry.effDate;
+      const done = isOccurrenceDone(t, effDate);
+
+      const li = document.createElement("li");
+      li.className = "task" + (done ? " completed" : "");
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = done;
+      checkbox.addEventListener("change", () => {
+        if (isRecurring(t)) toggleOccurrence(t.id, effDate);
+        else toggleTask(t.id);
+      });
+
+      const body = document.createElement("div");
+      body.className = "task-body";
+
+      const textDiv = document.createElement("div");
+      textDiv.className = "task-text";
+      textDiv.textContent = t.text;
+
+      const meta = document.createElement("div");
+      meta.className = "task-meta";
+
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = t.room;
+      applyRoomColor(tag, t.room);
+      meta.appendChild(tag);
+
+      if (t.assignedTo) {
+        const assigneeTag = document.createElement("span");
+        assigneeTag.className = "tag";
+        assigneeTag.textContent = "👤 " + t.assignedTo;
+        meta.appendChild(assigneeTag);
+      }
+
+      if (isRecurring(t)) {
+        const freqTag = document.createElement("span");
+        freqTag.className = "tag freq";
+        const freqLabel = FREQUENCIES.find(f => f.value === t.frequency);
+        freqTag.textContent = "↻ " + (freqLabel ? freqLabel.label : t.frequency);
+        meta.appendChild(freqTag);
+      }
+
+      const info = dueInfo(effDate);
+      if (info) {
+        const due = document.createElement("span");
+        due.className = "due" + (info.cls ? " " + info.cls : "");
+        due.textContent = info.label;
+        meta.appendChild(due);
+      }
+
+      body.appendChild(textDiv);
+      body.appendChild(meta);
+
+      const completedBy = getCompletedBy(t, effDate);
+      if (done && completedBy) {
+        const doneBy = document.createElement("div");
+        doneBy.className = "done-by";
+        doneBy.textContent = "✓ Done by " + completedBy;
+        body.appendChild(doneBy);
+      }
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "delete-btn";
+      delBtn.textContent = "✕";
+      delBtn.title = "Delete task";
+      delBtn.addEventListener("click", () => deleteTask(t.id));
+
+      li.appendChild(checkbox);
+      li.appendChild(body);
+      li.appendChild(delBtn);
+      taskList.appendChild(li);
+    });
+  }
+
+  function getCalendarCells(year, month) {
+    const startWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells = [];
+    for (let i = startWeekday - 1; i >= 0; i--) {
+      cells.push({ dateStr: ymd(year, month, -i), otherMonth: true });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push({ dateStr: ymd(year, month, d), otherMonth: false });
+    }
+    let trailing = 1;
+    while (cells.length % 7 !== 0) {
+      cells.push({ dateStr: ymd(year, month + 1, trailing), otherMonth: true });
+      trailing++;
+    }
+    return cells;
+  }
+
+  function renderCalendarView(filtered) {
+    calLabel.textContent = new Date(calYear, calMonth, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+    calendarGrid.innerHTML = "";
+    const dowNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    dowNames.forEach(name => {
+      const dow = document.createElement("div");
+      dow.className = "calendar-dow";
+      dow.textContent = name;
+      calendarGrid.appendChild(dow);
+    });
+
+    const today = todayStr();
+    const cells = getCalendarCells(calYear, calMonth);
+
+    cells.forEach(cell => {
+      const dayEl = document.createElement("div");
+      dayEl.className = "calendar-day"
+        + (cell.otherMonth ? " other-month" : "")
+        + (cell.dateStr === today ? " today" : "")
+        + (cell.dateStr === selectedDate ? " selected" : "");
+      dayEl.addEventListener("click", () => { selectedDate = cell.dateStr; render(); });
+
+      const num = document.createElement("div");
+      num.className = "calendar-day-num";
+      num.textContent = parseLocalDate(cell.dateStr).getDate();
+      dayEl.appendChild(num);
+
+      getVisibleTasksOnDate(filtered, cell.dateStr).forEach(t => {
+        const done = isOccurrenceDone(t, cell.dateStr);
+        const completedBy = getCompletedBy(t, cell.dateStr);
+        const chip = document.createElement("div");
+        chip.className = "cal-chip" + (done ? " completed" : "");
+        chip.textContent = t.text;
+        chip.title = t.text + " (" + t.room + ")"
+          + (t.assignedTo ? " — assigned to " + t.assignedTo : "")
+          + (done && completedBy ? " — done by " + completedBy : "");
+        if (!done) applyRoomColor(chip, t.room);
+        chip.addEventListener("click", e => {
+          e.stopPropagation();
+          selectedDate = cell.dateStr;
+          if (isRecurring(t)) toggleOccurrence(t.id, cell.dateStr);
+          else toggleTask(t.id);
+        });
+        dayEl.appendChild(chip);
+      });
+
+      calendarGrid.appendChild(dayEl);
+    });
+  }
+
+  function renderDayPanel(calendarFiltered) {
+    dayPanelTitle.textContent = parseLocalDate(selectedDate).toLocaleDateString(undefined, {
+      weekday: "long", month: "long", day: "numeric", year: "numeric"
+    });
+
+    const dayTasks = getVisibleTasksOnDate(calendarFiltered, selectedDate);
+
+    dayPanelList.innerHTML = "";
+    dayPanelEmpty.style.display = dayTasks.length === 0 ? "block" : "none";
+
+    dayTasks.forEach(t => {
+      const done = isOccurrenceDone(t, selectedDate);
+
+      const li = document.createElement("li");
+      li.className = "day-task" + (done ? " completed" : "");
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = done;
+      checkbox.addEventListener("change", () => {
+        if (isRecurring(t)) toggleOccurrence(t.id, selectedDate);
+        else toggleTask(t.id);
+      });
+
+      const body = document.createElement("div");
+      body.className = "day-task-body";
+
+      const textDiv = document.createElement("div");
+      textDiv.className = "task-text";
+      textDiv.textContent = t.text;
+
+      const tagRow = document.createElement("div");
+      tagRow.className = "task-meta";
+
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = t.room;
+      applyRoomColor(tag, t.room);
+      tagRow.appendChild(tag);
+
+      if (t.assignedTo) {
+        const assigneeTag = document.createElement("span");
+        assigneeTag.className = "tag";
+        assigneeTag.textContent = "👤 " + t.assignedTo;
+        tagRow.appendChild(assigneeTag);
+      }
+
+      body.appendChild(textDiv);
+      body.appendChild(tagRow);
+
+      const completedBy = getCompletedBy(t, selectedDate);
+      if (done && completedBy) {
+        const doneBy = document.createElement("div");
+        doneBy.className = "done-by";
+        doneBy.textContent = "✓ Done by " + completedBy;
+        body.appendChild(doneBy);
+      }
+
+      li.appendChild(checkbox);
+      li.appendChild(body);
+      dayPanelList.appendChild(li);
+    });
+  }
+
+  function shiftMonth(delta) {
+    calMonth += delta;
+    if (calMonth < 0) { calMonth = 11; calYear--; }
+    if (calMonth > 11) { calMonth = 0; calYear++; }
+    render();
+  }
+
+  function refreshRoomSelects() {
+    const prevInputVal = roomInput.value;
+    const prevFilterVal = roomFilter.value;
+    const roomNames = rooms.map(r => r.name);
+    populateSelect(roomInput, roomNames, []);
+    populateSelect(roomFilter, roomNames, [{ value: "all", label: "All rooms" }]);
+    if (roomNames.includes(prevInputVal)) roomInput.value = prevInputVal;
+    if (prevFilterVal === "all" || roomNames.includes(prevFilterVal)) roomFilter.value = prevFilterVal;
+  }
+
+  function refreshUserSelects() {
+    const prevAssigneeInput = assigneeInput.value;
+    const prevAssigneeFilter = assigneeFilter.value;
+    const prevActiveUser = activeUserSelect.value;
+
+    populateSelect(assigneeInput, users, [{ value: "", label: "Unassigned" }]);
+    populateSelect(assigneeFilter, users, [{ value: "all", label: "All people" }, { value: "", label: "Unassigned" }]);
+    populateSelect(activeUserSelect, users, [{ value: "", label: "Who am I?" }]);
+
+    if (users.includes(prevAssigneeInput)) assigneeInput.value = prevAssigneeInput;
+    if (prevAssigneeFilter === "all" || prevAssigneeFilter === "" || users.includes(prevAssigneeFilter)) {
+      assigneeFilter.value = prevAssigneeFilter;
+    }
+    if (users.includes(prevActiveUser)) activeUserSelect.value = prevActiveUser;
+    else activeUserSelect.value = activeUser && users.includes(activeUser) ? activeUser : "";
+  }
+
+  function addRoom(name, color) {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    if (rooms.some(r => r.name.toLowerCase() === trimmed.toLowerCase())) return false;
+    rooms.push({ name: trimmed, color: color || "#6b7280" });
+    saveRooms();
+    refreshRoomSelects();
+    render();
+    return true;
+  }
+
+  function updateRoomColor(name, color) {
+    const r = rooms.find(r => r.name === name);
+    if (!r) return;
+    r.color = color;
+    saveRooms();
+    render();
+  }
+
+  function deleteRoom(name) {
+    if (rooms.length <= 1) return;
+    rooms = rooms.filter(r => r.name !== name);
+    saveRooms();
+    refreshRoomSelects();
+    render();
+    renderRoomManageList();
+  }
+
+  function renderRoomManageList() {
+    roomManageList.innerHTML = "";
+    rooms.forEach(r => {
+      const li = document.createElement("li");
+      li.className = "room-manage-item";
+
+      const colorInput = document.createElement("input");
+      colorInput.type = "color";
+      colorInput.value = r.color;
+      colorInput.addEventListener("input", () => updateRoomColor(r.name, colorInput.value));
+
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "room-name";
+      nameSpan.textContent = r.name;
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "delete-btn";
+      delBtn.textContent = "✕";
+      delBtn.title = rooms.length <= 1 ? "At least one room is required" : "Delete room";
+      delBtn.disabled = rooms.length <= 1;
+      delBtn.addEventListener("click", () => deleteRoom(r.name));
+
+      li.appendChild(colorInput);
+      li.appendChild(nameSpan);
+      li.appendChild(delBtn);
+      roomManageList.appendChild(li);
+    });
+  }
+
+  function addUser(name) {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    if (users.some(u => u.toLowerCase() === trimmed.toLowerCase())) return false;
+    users.push(trimmed);
+    saveUsers();
+    refreshUserSelects();
+    render();
+    return true;
+  }
+
+  function deleteUser(name) {
+    users = users.filter(u => u !== name);
+    saveUsers();
+    if (activeUser === name) {
+      activeUser = null;
+      try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (e) {}
+    }
+    refreshUserSelects();
+    render();
+    renderUserManageList();
+  }
+
+  function renderUserManageList() {
+    userManageList.innerHTML = "";
+    if (users.length === 0) {
+      const li = document.createElement("li");
+      li.className = "user-manage-item";
+      li.textContent = "No one added yet.";
+      userManageList.appendChild(li);
+      return;
+    }
+    users.forEach(name => {
+      const li = document.createElement("li");
+      li.className = "user-manage-item";
+
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "user-name";
+      nameSpan.textContent = name;
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "delete-btn";
+      delBtn.textContent = "✕";
+      delBtn.title = "Remove person";
+      delBtn.addEventListener("click", () => deleteUser(name));
+
+      li.appendChild(nameSpan);
+      li.appendChild(delBtn);
+      userManageList.appendChild(li);
+    });
+  }
+
+  function isDarkActive() {
+    const attr = document.documentElement.getAttribute("data-theme");
+    if (attr) return attr === "dark";
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+
+  function updateThemeButton() {
+    themeToggleBtn.textContent = isDarkActive() ? "☀️" : "🌙";
+    themeToggleBtn.setAttribute("aria-label", isDarkActive() ? "Switch to light mode" : "Switch to dark mode");
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeColorMeta) themeColorMeta.setAttribute("content", isDarkActive() ? "#14151a" : "#4f46e5");
+  }
+
+  themeToggleBtn.addEventListener("click", () => {
+    const next = isDarkActive() ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+    updateThemeButton();
+  });
+  updateThemeButton();
+
+  refreshRoomSelects();
+  refreshUserSelects();
+  populateSelect(frequencyInput, FREQUENCIES, []);
+  populateSelect(frequencyFilter, FREQUENCIES, [{ value: "all", label: "All frequencies" }]);
+
+  addBtn.addEventListener("click", addTask);
+  taskInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") addTask();
+  });
+  statusFilter.addEventListener("change", render);
+  roomFilter.addEventListener("change", render);
+  frequencyFilter.addEventListener("change", render);
+  assigneeFilter.addEventListener("change", render);
+  listViewBtn.addEventListener("click", () => { currentView = "list"; render(); });
+  calendarViewBtn.addEventListener("click", () => { currentView = "calendar"; render(); });
+  calPrevBtn.addEventListener("click", () => shiftMonth(-1));
+  calNextBtn.addEventListener("click", () => shiftMonth(1));
+
+  activeUserSelect.addEventListener("change", () => {
+    activeUser = activeUserSelect.value || null;
+    try {
+      if (activeUser) localStorage.setItem(ACTIVE_USER_KEY, activeUser);
+      else localStorage.removeItem(ACTIVE_USER_KEY);
+    } catch (e) {}
+  });
+
+  manageRoomsBtn.addEventListener("click", () => {
+    renderRoomManageList();
+    roomModalOverlay.style.display = "flex";
+  });
+  roomModalCloseBtn.addEventListener("click", () => { roomModalOverlay.style.display = "none"; });
+  roomModalOverlay.addEventListener("click", e => {
+    if (e.target === roomModalOverlay) roomModalOverlay.style.display = "none";
+  });
+  addRoomBtn.addEventListener("click", () => {
+    if (addRoom(newRoomName.value, newRoomColor.value)) {
+      newRoomName.value = "";
+      newRoomColor.value = "#4f46e5";
+      renderRoomManageList();
+    }
+  });
+  newRoomName.addEventListener("keydown", e => {
+    if (e.key === "Enter") addRoomBtn.click();
+  });
+
+  manageUsersBtn.addEventListener("click", () => {
+    renderUserManageList();
+    userModalOverlay.style.display = "flex";
+  });
+  userModalCloseBtn.addEventListener("click", () => { userModalOverlay.style.display = "none"; });
+  userModalOverlay.addEventListener("click", e => {
+    if (e.target === userModalOverlay) userModalOverlay.style.display = "none";
+  });
+  addUserBtn.addEventListener("click", () => {
+    if (addUser(newUserName.value)) {
+      newUserName.value = "";
+      renderUserManageList();
+    }
+  });
+  newUserName.addEventListener("keydown", e => {
+    if (e.key === "Enter") addUserBtn.click();
+  });
+
+  render();
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js").catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
